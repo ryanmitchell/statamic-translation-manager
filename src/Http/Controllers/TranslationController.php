@@ -28,6 +28,8 @@ class TranslationController extends Controller
 
     public function edit(Request $request, string $locale)
     {
+        abort_unless(Models\Language::where('name', $locale)->exists(), 404);
+
         [$namespaces, $translations] = $this->getDataForLocale($locale);
 
         $blueprint = $this->buildBlueprint($namespaces->toArray());
@@ -50,6 +52,8 @@ class TranslationController extends Controller
 
     public function update(Request $request, string $locale)
     {
+        abort_unless(Models\Language::where('name', $locale)->exists(), 404);
+
         [$namespaces, $translations] = $this->getDataForLocale($locale);
 
         $blueprint = $this->buildBlueprint($namespaces->toArray());

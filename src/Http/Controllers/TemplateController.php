@@ -35,6 +35,8 @@ class TemplateController extends Controller
 
     public function add(string $locale)
     {
+        abort_unless(Models\Language::where('name', $locale)->exists(), 404);
+
         $this->locales = [$locale];
 
         $missingTranslations = $this->findMissingStringsInTemplates()

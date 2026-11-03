@@ -77,16 +77,18 @@ class ServiceProvider extends AddonServiceProvider
 
     private function registerRoutes()
     {
-        Statamic::pushCpRoutes(fn () => Route::name('translation-manager.')->prefix('translations')->group(function () {
+        Statamic::pushCpRoutes(fn () => Route::name('translation-manager.')->prefix('translations')->middleware('can:manage translations')->group(function () {
+            $locale = '[A-Za-z0-9_-]+';
+
             Route::get('/', [Controllers\TranslationController::class, 'index'])->name('index');
-            Route::get('/locale/{locale}/edit', [Controllers\TranslationController::class, 'edit'])->name('edit');
-            Route::post('/locale/{locale}/update', [Controllers\TranslationController::class, 'update'])->name('update');
+            Route::get('/locale/{locale}/edit', [Controllers\TranslationController::class, 'edit'])->name('edit')->where('locale', $locale);
+            Route::post('/locale/{locale}/update', [Controllers\TranslationController::class, 'update'])->name('update')->where('locale', $locale);
 
             Route::get('/blueprints', [Controllers\BlueprintController::class, 'index'])->name('blueprints');
-            Route::get('/blueprints/{locale}/add', [Controllers\BlueprintController::class, 'add'])->name('blueprints.add');
+            Route::get('/blueprints/{locale}/add', [Controllers\BlueprintController::class, 'add'])->name('blueprints.add')->where('locale', $locale);
 
             Route::get('/templates', [Controllers\TemplateController::class, 'index'])->name('templates');
-            Route::get('/templates/{locale}/add', [Controllers\TemplateController::class, 'add'])->name('templates.add');
+            Route::get('/templates/{locale}/add', [Controllers\TemplateController::class, 'add'])->name('templates.add')->where('locale', $locale);
         }));
     }
 }

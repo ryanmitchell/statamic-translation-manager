@@ -4,6 +4,7 @@ namespace RyanMitchell\StatamicTranslationManager\Tests\Unit;
 
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Lang;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\Test;
 use RyanMitchell\StatamicTranslationManager\Facades\TranslationManager;
 use RyanMitchell\StatamicTranslationManager\Tests\TestCase;
@@ -108,5 +109,47 @@ class TranslationManagerTest extends TestCase
         $this->assertSame(Arr::get($strings, 'some_new_key'), 'Yes');
         $this->assertSame(Arr::get($strings2, 'one'), 'No');
         $this->assertSame(Arr::get($strings, 'Ellipsis...'), 'Ellipsis...');
+    }
+
+    #[Test]
+    public function it_rejects_path_traversal_in_the_locale()
+    {
+        $target = base_path('traversal-target.php');
+        @unlink($target);
+
+        try {
+            TranslationManager::saveTranslations('../traversal-target', [
+                '__default' => [['key' => 'a', 'string' => 'b']],
+            ]);
+            $this->fail('Expected an InvalidArgumentException');
+        } catch (InvalidArgumentException $e) {
+            //
+        }
+
+        $this->assertFileDoesNotExist($target);
+        $this->assertFileDoesNotExist(lang_path('../traversal-target.php'));
+    }
+
+    #[Test]
+    public function it_rejects_path_traversal_in_the_namespace()
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        TranslationManager::saveTranslations($this->lang, [
+            '../../traversal-target' => [['key' => 'a', 'string' => 'b']],
+        ]);
+    }
+
+    #[Test]
+    public function dotted_keys_with_unsafe_namespaces_are_not_undotted_into_file_paths()
+    {
+        TranslationManager::addTranslations($this->lang, [
+            '../../traversal-target.key' => 'value',
+        ]);
+
+        $this->assertFileDoesNotExist(lang_path('../../traversal-target.php'));
+
+        $strings = include(lang_path("{$this->lang}.php"));
+        $this->assertSame('value', $strings['../../traversal-target.key']);
     }
 }

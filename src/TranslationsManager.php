@@ -10,6 +10,7 @@ use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use RyanMitchell\StatamicTranslationManager\Events\TranslationsSaved;
 
 class TranslationsManager
@@ -33,7 +34,8 @@ class TranslationsManager
                 str_contains($key, ' ') ||
                 str_contains($key, '://') ||
                 str_contains($key, '@') ||
-                str_contains($key, '...') // Don't treat ellipsis as dot separated nested value
+                str_contains($key, '...') || // Don't treat ellipsis as dot separated nested value
+                ! static::isValidPathSegment(Str::before($key, '.')) // Never let a key become an unsafe file name
             );
         };
     }
@@ -176,16 +178,14 @@ class TranslationsManager
 
             ksort($phrases);
 
-            $filepath = $namespace == '__default' ? $locale : "{$locale}/{$namespace}";
-
-            $path = lang_path("{$filepath}.json");
+            $path = $this->resolvePath($locale, $namespace, 'json');
 
             if (! $this->filesystem->isDirectory(dirname($path))) {
                 $this->filesystem->makeDirectory(dirname($path), 0755, true);
             }
 
             if (! $this->filesystem->exists($path)) {
-                $path = lang_path("{$filepath}.php");
+                $path = $this->resolvePath($locale, $namespace, 'php');
 
                 if (! $this->filesystem->exists($path)) {
                     $this->filesystem->put($path, "<?php\n\nreturn [\n\n]; ".PHP_EOL);
@@ -206,5 +206,33 @@ class TranslationsManager
 
             TranslationsSaved::dispatch($locale, $namespace, $translations);
         }
+    }
+
+    public static function isValidPathSegment(string $segment): bool
+    {
+        return (bool) preg_match('/^[A-Za-z0-9_-]+$/', $segment);
+    }
+
+    protected function resolvePath(string $locale, string $namespace, string $extension): string
+    {
+        if (! static::isValidPathSegment($locale)) {
+            throw new InvalidArgumentException("Invalid locale [{$locale}].");
+        }
+
+        if ($namespace != '__default' && ! static::isValidPathSegment($namespace)) {
+            throw new InvalidArgumentException("Invalid translation namespace [{$namespace}].");
+        }
+
+        $filepath = $namespace == '__default' ? $locale : "{$locale}/{$namespace}";
+
+        $base = realpath(lang_path());
+        $path = lang_path("{$filepath}.{$extension}");
+        $resolvedDir = realpath(dirname($path)) ?: dirname($path);
+
+        if ($base === false || ! str_starts_with($resolvedDir.DIRECTORY_SEPARATOR, $base.DIRECTORY_SEPARATOR)) {
+            throw new InvalidArgumentException("Translation path [{$path}] is outside the lang directory.");
+        }
+
+        return $path;
     }
 }

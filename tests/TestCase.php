@@ -13,6 +13,7 @@ class TestCase extends OrchestraTestCase
     protected function getPackageProviders($app)
     {
         return [
+            \Inertia\ServiceProvider::class,
             StatamicServiceProvider::class,
             ServiceProvider::class
         ];
