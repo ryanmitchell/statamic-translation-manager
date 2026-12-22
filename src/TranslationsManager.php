@@ -35,7 +35,7 @@ class TranslationsManager
                 str_contains($key, '://') ||
                 str_contains($key, '@') ||
                 str_contains($key, '...') || // Don't treat ellipsis as dot separated nested value
-                ! static::isValidPathSegment(Str::before($key, '.')) // Never let a key become an unsafe file name
+                ! static::isValidNamespace(Str::before($key, '.')) // Never let a key become an unsafe file name
             );
         };
     }
@@ -101,7 +101,7 @@ class TranslationsManager
             })
             ->each(function ($file) {
                 try {
-                    $locale = $file->getRelativePath();
+                    $locale = Str::before($file->getRelativePath(), '/');
                     if ($this->filesystem->extension($file) == 'php') {
                         $strings = Arr::dot($this->filesystem->getRequire($file->getPathname()));
                     }
@@ -112,7 +112,7 @@ class TranslationsManager
                     }
 
                     foreach ($strings as $key => $string) {
-                        $namespace = Str::before($file->getFilename(), '.');
+                        $namespace = Str::before(Str::after($file->getRelativePathname(), $locale.'/'), '.');
 
                         if (! in_array($namespace, config('statamic-translations.exclude_namespaces', []))) {
                             if (is_string($string)) {
@@ -213,13 +213,18 @@ class TranslationsManager
         return (bool) preg_match('/^[A-Za-z0-9_-]+$/', $segment);
     }
 
+    public static function isValidNamespace(string $namespace): bool
+    {
+        return (bool) preg_match('#^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$#', $namespace);
+    }
+
     protected function resolvePath(string $locale, string $namespace, string $extension): string
     {
         if (! static::isValidPathSegment($locale)) {
             throw new InvalidArgumentException("Invalid locale [{$locale}].");
         }
 
-        if ($namespace != '__default' && ! static::isValidPathSegment($namespace)) {
+        if ($namespace != '__default' && ! static::isValidNamespace($namespace)) {
             throw new InvalidArgumentException("Invalid translation namespace [{$namespace}].");
         }
 
