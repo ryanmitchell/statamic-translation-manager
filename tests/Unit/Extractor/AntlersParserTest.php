@@ -31,4 +31,16 @@ class AntlersParserTest extends TestCase
             'Translation using tag'
         ], $keys);
     }
+
+    #[Test]
+    public function it_can_parse_a_tag_with_a_short_interpolation()
+    {
+        $parser = new AntlersParser;
+
+        $keys = $parser->parse($this->getSampleFilePath('short_interpolation.antlers.html'));
+
+        $this->assertEquals([
+            'Translation next to a short interpolation'
+        ], $keys);
+    }
 }
